@@ -1,145 +1,120 @@
-# 🧠 PDF Q&A System
+# PDF Q&A: Chat with Your Documents
 
-A full-stack application that allows users to upload a PDF document and ask natural language questions based on its content using vector embeddings and semantic search. Built with **Spring Boot**, **React (Vite)**, **pgvector**, and **modern AI embedding models**.
+A full-stack retrieval-augmented generation (RAG) application. Upload a PDF and ask questions about it in
+plain language: the backend extracts and chunks the text, embeds each chunk with a local embedding model,
+stores the vectors in PostgreSQL with **pgvector**, and answers questions with an LLM grounded in the most
+relevant chunks. Conversations keep their own memory, so follow-up questions work.
 
----
+> Built as a training project during my internship at **Coditas** (2025) and shared with permission.
 
-## 📸 Demo
+## Features
 
-![Demo](./assets/demo.gif) <!-- You can capture your app using a screen recorder and link it here -->
+- **PDF ingestion:** text extraction with Apache Tika (up to 10 MB), split into token-sized chunks.
+- **Local embeddings:** the `intfloat/e5-small-v2` model runs in-process through Spring AI Transformers
+  (ONNX). No embedding API calls are needed.
+- **Vector search:** chunks are stored in PostgreSQL with pgvector, using an HNSW index and cosine distance.
+- **Grounded answers:** Spring AI's `QuestionAnswerAdvisor` adds the most similar chunks to the prompt, and
+  the system prompt tells the model to answer only from that context and to say when it can't.
+- **Conversation memory:** each conversation has an ID; recent messages are kept in a JDBC chat-memory
+  repository and in the vector store, so follow-up questions keep their context.
+- **Any OpenAI-compatible LLM:** the chat model, base URL and key are configurable. Reasoning blocks
+  (`<think>…</think>`) from reasoning models are stripped from answers.
+- **React frontend** (Vite) for uploading files, asking questions and reusing conversation IDs.
 
----
+## Tech stack
 
-## ✨ Features
+| Layer | Technology |
+|---|---|
+| Backend | Java 17, Spring Boot 3.5, Spring AI 1.0 |
+| Document parsing | Apache Tika |
+| Embeddings | `intfloat/e5-small-v2` (384 dimensions) via Spring AI Transformers / ONNX |
+| Vector store | PostgreSQL + pgvector (HNSW, cosine distance) |
+| LLM | Any OpenAI-compatible chat API |
+| Frontend | React 19, Vite 7, Axios |
 
-- 📄 Upload any PDF document
-- 🔍 Extracts text and stores embedding vectors in PostgreSQL (with `pgvector`)
-- 💬 Ask questions and receive AI-generated answers using semantic similarity
-- 🔄 Session-based conversations using `conversationId`
-- 🔁 Reuse past session IDs or generate new ones
-- 📋 Copy & reuse conversation IDs for continuity
-- ✅ Simple, clean, responsive UI built in React + Vite
+## How it works
 
----
+```mermaid
+flowchart LR
+    subgraph Ingest["Upload: POST /api/pdf/upload"]
+        PDF["PDF"] --> TIKA["Extract text<br/>(Apache Tika)"] --> SPLIT["Split into chunks<br/>(512 tokens)"] --> EMB["Embed chunks<br/>(e5-small-v2)"] --> PG[("pgvector")]
+    end
+    subgraph Ask["Ask: GET /api/pdf/ask"]
+        Q["Question +<br/>conversation ID"] --> RET["Retrieve similar chunks"] --> LLM["LLM with system prompt,<br/>context and memory"] --> A["Answer"]
+    end
+    PG -.-> RET
+```
 
-## 🛠️ Tech Stack
+More detail in [docs/architecture.md](docs/architecture.md).
 
-| Layer       | Technology                     |
-|------------|---------------------------------|
-| Frontend   | React (Vite), Axios, Vanilla CSS |
-| Backend    | Spring Boot, Spring AI, Apache Tika |
-| Embeddings | HuggingFace model (e.g., `intfloat/e5-small-v2`) |
-| Vector DB  | PostgreSQL with `pgvector` extension |
-| Language   | Java 17                         |
+## Getting started
 
----
+### Prerequisites
 
-## 📂 Project Structure
+- Java 17+ and Node.js 18+
+- PostgreSQL with the [pgvector](https://github.com/pgvector/pgvector) extension available
+- An API key for an OpenAI-compatible chat model
 
-📁 embeddingpdf-frontend
-├── src/
-│ ├── App.jsx
-│ ├── App.css
-│ └── main.jsx
-└── public/
-└── vite.svg
+### 1. Database
 
-📁 embeddingpdf-backend
-├── controller/
-│ └── PdfController.java
-├── service/
-│ └── PdfStorageService.java
-├── config/
-│ └── EmbeddingConfig.java
-└── application.properties 
-
-
----
-
-## ⚙️ Setup Instructions
-
-### 🧠 Prerequisites
-
-- Node.js v18+
-- Java 17+ (e.g., Amazon Corretto or OpenJDK)
-- PostgreSQL with `pgvector` extension
-- [HuggingFace Embedding Model](https://huggingface.co/intfloat/e5-small-v2) (ONNX or Spring AI compatible)
-
----
-
-### 🔧 Backend Setup (Spring Boot)
-
-cd embeddingpdf-backend
-./mvnw clean install
-./mvnw spring-boot:run
-
-
-Configure application.properties:
-spring.datasource.url=jdbc:postgresql://localhost:5432/pdf_db
-spring.datasource.username=youruser
-spring.datasource.password=yourpass
-vectorstore.pgvector.table-name=pdf_embeddings
-
-
-Ensure pgvector is installed:
+```sql
+CREATE DATABASE pdf_qa;
+\c pdf_qa
 CREATE EXTENSION IF NOT EXISTS vector;
-⚛️ Frontend Setup (React + Vite)
-bash
-Copy
-Edit
+```
+
+The vector table and the chat-memory table are created automatically on first start.
+
+### 2. Backend (port 8080)
+
+```bash
+git clone https://github.com/anshthapliyal/pdf-chatbox.git
+cd pdf-chatbox
+cp .env.example .env          # then fill in the values (see docs/configuration.md)
+./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
+```
+
+On first start the embedding model and tokenizer are downloaded from Hugging Face.
+
+### 3. Frontend (port 5173)
+
+```bash
 cd embeddingpdf-frontend
 npm install
 npm run dev
-Vite will launch the frontend on: http://localhost:5173
+```
 
-🔌 API Endpoints
-POST /api/pdf/upload
-Uploads and processes a PDF.
+Open http://localhost:5173, upload a PDF and start asking questions.
 
-Request:
+## API
 
-Multipart File file
+| Method | Path | Parameters | Response |
+|---|---|---|---|
+| `POST` | `/api/pdf/upload` | `file` (multipart PDF) | Confirmation message |
+| `GET` | `/api/pdf/ask` | `question` (required), `conversationId` (optional), `forceNewId` (optional, default `false`) | `Conversation ID: <id>` followed by `Response: <answer>` |
 
-Response:
-PDF uploaded and stored successfully.
+Leave `conversationId` empty (or set `forceNewId=true`) to start a new conversation. Pass the returned ID to
+continue it.
 
-GET /api/pdf/ask?question=...&conversationId=...
-Asks a question from the PDF's content.
+```bash
+curl -F "file=@document.pdf" http://localhost:8080/api/pdf/upload
+curl "http://localhost:8080/api/pdf/ask?question=What%20is%20this%20document%20about%3F"
+```
 
-question (required)
+## Project structure
 
-conversationId (optional) – Auto-generated if blank
+```
+├── src/main/java/com/anshthapliyal/pdfqa
+│   ├── config/       Text splitter and .env loading
+│   ├── controller/   REST endpoints (upload, ask)
+│   └── service/      Extraction, chunking, embedding, retrieval and chat
+├── src/main/resources/application.properties
+└── embeddingpdf-frontend/   React + Vite client
+```
 
-Response Format:
+## Possible improvements
 
-vbnet
-Copy
-Edit
-Conversation ID: 2ae6e181-d87e-4609-bfd7-c78b15825990
-Response: The answer based on the context...
-🧪 Sample Usage
-Upload a file.
-
-Ask: "What is Artificial Intelligence?"
-
-View the response.
-
-Save your Conversation ID and use it in the next session to continue the thread.
-
-🧠 Future Enhancements
-🧾 Multi-PDF support
-
-📚 Chat history persistence
-
-🌐 OAuth login with session linking
-
-💬 Typing animation for answers
-
-📄 Stream answers with SSE or WebSockets
-
-🧑‍💻 Author
-Ansh Thapliyal
-Associate Software Developer - Coditas
-
-📄 License
-MIT License — Feel free to use and modify for academic and personal projects.
+- Restrict answers to a chosen document (chunks already carry their file name as metadata)
+- Stream answers with server-sent events
+- Return structured JSON from `/ask` instead of plain text
+- Add integration tests with Testcontainers (PostgreSQL + pgvector)

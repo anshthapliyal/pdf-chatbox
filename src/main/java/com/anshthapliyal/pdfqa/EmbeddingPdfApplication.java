@@ -1,6 +1,6 @@
-package com.coditas.EmbeddingPDF;
+package com.anshthapliyal.pdfqa;
 
-import com.coditas.EmbeddingPDF.config.DotenvConfig;
+import com.anshthapliyal.pdfqa.config.DotenvConfig;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 

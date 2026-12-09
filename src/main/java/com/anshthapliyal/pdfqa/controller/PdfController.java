@@ -1,6 +1,6 @@
-package com.coditas.EmbeddingPDF.controller;
+package com.anshthapliyal.pdfqa.controller;
 
-import com.coditas.EmbeddingPDF.service.PdfStorageService;
+import com.anshthapliyal.pdfqa.service.PdfStorageService;
 import org.springframework.ai.document.Document;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
