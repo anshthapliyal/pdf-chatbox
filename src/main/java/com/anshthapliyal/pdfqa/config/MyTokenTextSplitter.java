@@ -1,4 +1,4 @@
-package com.coditas.EmbeddingPDF.config;
+package com.anshthapliyal.pdfqa.config;
 
 import org.springframework.ai.document.Document;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;

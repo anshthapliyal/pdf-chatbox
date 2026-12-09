@@ -1,6 +1,6 @@
-package com.coditas.EmbeddingPDF.service;
+package com.anshthapliyal.pdfqa.service;
 
-import com.coditas.EmbeddingPDF.config.MyTokenTextSplitter;
+import com.anshthapliyal.pdfqa.config.MyTokenTextSplitter;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -156,7 +156,7 @@ public class PdfStorageService {                      //ETL - Extract->Transform
                 .system(systemPrompt)
                 .user(question)
 //                .advisors(SimpleLoggerAdvisor.builder().build(), QuestionAnswerAdvisor.builder(vectorStore).build(), MessageChatMemoryAdvisor.builder(chatMemory).build()) //Doesn't add any prompt
-                .advisors(SimpleLoggerAdvisor.builder().build(), QuestionAnswerAdvisor.builder(vectorStore).searchRequest(SearchRequest.builder().filterExpression("source == 'AI.pdf'").build()).order(1).build()
+                .advisors(SimpleLoggerAdvisor.builder().build(), QuestionAnswerAdvisor.builder(vectorStore).searchRequest(SearchRequest.builder().build()).order(1).build()
                         ,VectorStoreChatMemoryAdvisor.builder(vectorStore).order(0).build())    //adds prompt
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
 //              .advisors(SimpleLoggerAdvisor.builder().build(), QuestionAnswerAdvisor.builder(vectorStore).build(), VectorStoreChatMemoryAdvisor.builder(vectorStore).build())
